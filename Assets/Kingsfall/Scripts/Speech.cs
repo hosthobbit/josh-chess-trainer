@@ -6,7 +6,7 @@ using System.IO;
 using System.Threading;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
-#if UNITY_WEBGL && !UNITY_EDITOR
+#if (UNITY_WEBGL || UNITY_IOS) && !UNITY_EDITOR
 using System.Runtime.InteropServices;
 #endif
 
@@ -49,7 +49,7 @@ namespace Kingsfall
 #if UNITY_EDITOR
             if (!File.Exists(Path.Combine(piperDir, "piper"))) piperDir = Path.GetFullPath(Path.Combine(Application.dataPath, "../Tools/piper"));
 #endif
-#if UNITY_WEBGL && !UNITY_EDITOR
+#if (UNITY_WEBGL || UNITY_IOS) && !UNITY_EDITOR
             Engine = WebSpeechAvailable() == 1 ? "browser" : "none";
             return;
 #endif
@@ -61,7 +61,7 @@ namespace Kingsfall
         {
             src.volume = Volume;
             float target = 0f;
-#if UNITY_WEBGL && !UNITY_EDITOR
+#if (UNITY_WEBGL || UNITY_IOS) && !UNITY_EDITOR
             if (webSpeaking) target = WebSpeechLevel();
 #endif
             if (src.isPlaying)
@@ -77,7 +77,7 @@ namespace Kingsfall
         /// <summary>Queue lines for synthesis so they are ready when needed.</summary>
         public void Prepare(IEnumerable<string> lines)
         {
-#if UNITY_WEBGL && !UNITY_EDITOR
+#if (UNITY_WEBGL || UNITY_IOS) && !UNITY_EDITOR
             if (Engine == "browser") foreach (var l in lines) if (!string.IsNullOrWhiteSpace(l)) WebSpeechPrepare(l);
             return;
 #endif
@@ -101,13 +101,13 @@ namespace Kingsfall
         {
             serial++;
             if (src) src.Stop();
-#if UNITY_WEBGL && !UNITY_EDITOR
+#if (UNITY_WEBGL || UNITY_IOS) && !UNITY_EDITOR
             if (webSpeaking || Engine == "browser") WebSpeechStop();
             webSpeaking = false;
 #endif
         }
 
-#if UNITY_WEBGL && !UNITY_EDITOR
+#if (UNITY_WEBGL || UNITY_IOS) && !UNITY_EDITOR
         [DllImport("__Internal")] static extern int WebSpeechAvailable();
         [DllImport("__Internal")] static extern void WebSpeechPrepare(string text);
         [DllImport("__Internal")] static extern int WebSpeak(string text, float volume);
@@ -143,7 +143,7 @@ namespace Kingsfall
             int id = serial;
             LastSayHadAudio = false;
             if (string.IsNullOrWhiteSpace(text)) yield break;
-#if UNITY_WEBGL && !UNITY_EDITOR
+#if (UNITY_WEBGL || UNITY_IOS) && !UNITY_EDITOR
             yield return SayInBrowser(text, id);
             yield break;
 #endif

@@ -126,6 +126,52 @@ namespace Kingsfall.EditorTools
             Debug.Log($"KINGSFALL_WEBGL_OK size={report.summary.totalSize / (1024 * 1024)}MB");
         }
 
+        const string IOSPath = "Build/iOS";
+
+        /// <summary>iPhone: exports an Xcode project to Build/iOS (built and signed on a cloud Mac).</summary>
+        public static void BuildIOS()
+        {
+            ConfigureProject();
+            PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.iOS, "uk.co.wslweb.joshschess");
+            PlayerSettings.bundleVersion = "1.0";
+            PlayerSettings.iOS.buildNumber = Environment.GetEnvironmentVariable("IOS_BUILD_NUMBER") ?? "1";
+            PlayerSettings.iOS.appleDeveloperTeamID = "EW7LE6VY5B";
+            PlayerSettings.iOS.appleEnableAutomaticSigning = true;
+            PlayerSettings.iOS.targetOSVersionString = "15.0";
+            PlayerSettings.iOS.targetDevice = iOSTargetDevice.iPhoneAndiPad;
+            PlayerSettings.iOS.requiresFullScreen = true;
+            PlayerSettings.iOS.hideHomeButton = false;
+            PlayerSettings.iOS.appInBackgroundBehavior = iOSAppInBackgroundBehavior.Suspend;
+            PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.iOS, ScriptingImplementation.IL2CPP);
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.iOS, false);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.iOS, new[] { GraphicsDeviceType.Metal });
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
+            PlayerSettings.allowedAutorotateToLandscapeLeft = true;
+            PlayerSettings.allowedAutorotateToLandscapeRight = true;
+            PlayerSettings.allowedAutorotateToPortrait = false;
+            PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+            PlayerSettings.runInBackground = false;
+            PlayerSettings.statusBarHidden = true;
+            var icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Kingsfall/Resources/AppIcon.png");
+            if (icon) PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { icon }, IconKind.Application);
+            if (Directory.Exists(IOSPath)) Directory.Delete(IOSPath, true);
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = IOSPath,
+                target = BuildTarget.iOS,
+                options = BuildOptions.None,
+            });
+            if (report.summary.result != BuildResult.Succeeded) throw new Exception("iOS build failed: " + report.summary.result);
+            Debug.Log("KINGSFALL_IOS_OK");
+        }
+
+        public static void GenerateAndBuildIOS()
+        {
+            GenerateAll();
+            BuildIOS();
+        }
+
         public static void GenerateAndBuildWebGL()
         {
             GenerateAll();
