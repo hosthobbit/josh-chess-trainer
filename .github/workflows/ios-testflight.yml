@@ -9,9 +9,15 @@ on:
       release:
         description: Release tag that holds ios-xcode.zip
         required: true
+      build_number:
+        description: CFBundleVersion for this upload (must go up each time)
+        required: true
+defaults:
+  run:
+    shell: bash -eo pipefail {0}
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 90
     steps:
       - name: Download the Xcode project
@@ -19,6 +25,12 @@ jobs:
         run: |
           gh release download "${{ inputs.release }}" -R "${{ github.repository }}" -p ios-xcode.zip
           unzip -q ios-xcode.zip -d proj
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ inputs.build_number }}" proj/Info.plist
+      - name: Use the newest Xcode (Apple requires the iOS 26 SDK or later)
+        run: |
+          XC=$(ls -d /Applications/Xcode_2[6-9]*.app | grep -v -i beta | sort -V | tail -1)
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
       - name: Apple API key
         env:
           KEY: ${{ secrets.ASC_KEY_P8 }}
