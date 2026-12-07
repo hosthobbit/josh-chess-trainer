@@ -32,6 +32,8 @@ namespace Kingsfall
         public static void Buy() { Go(); KfStoreBuy(); }
         public static void Restore() { Go(); KfStoreRestore(); }
         public static bool Applies => true;
+        /// <summary>Desktop QA flag only; always off on the iPhone.</summary>
+        public static bool Preview { get => false; set { } }
 #else
         /// <summary>Desktop QA only (--unlock-preview): draw the iPhone's locked state with a sample price, for the App Store review screenshot.</summary>
         public static bool Preview;
