@@ -85,6 +85,7 @@ namespace Kingsfall
             {
                 if (args[i] == "--autoshot" && i + 1 < args.Length) { autoshot = true; autoshotDir = args[i + 1]; }
                 if (args[i] == "--review-only") reviewOnly = true;
+                if (args[i] == "--phone-look") GameUI.PhoneLook = true;
             }
             if (autoshot) { StartCoroutine(AutoShot()); return; }
             StartAttract();
@@ -796,6 +797,42 @@ namespace Kingsfall
             Debug.Log("KINGSFALL_REVIEW_DONE");
         }
 
+        /// <summary>QA/App Store: a king in check (1.e4 e5 2.Nf3 d6 3.Bb5+, you play Black), then the leaderboard with made-up rows (no network).</summary>
+        IEnumerator CheckAndLeaderboardShots()
+        {
+            // no ResetWorld() here: it stops every coroutine, including the AutoShot that called us
+            Mode = GameMode.VsAI;
+            HumanColour = Board.Black;
+            NewBoard();
+            foreach (var (from, to) in new[] { (12, 28), (52, 36), (6, 21), (51, 43), (5, 33) })
+                foreach (var m in Board.LegalMoves())
+                    if (m.From == from && m.To == to) { ApplyInstant(m); break; }
+            view.Spawn(Board);
+            view.SetLastMove(5, 33);
+            view.SetCheck(Board.KingSq[Board.Side]);
+            CameraRig.I.UserControl = false;
+            CameraRig.I.SetSide(Board.Black, true);
+            yield return new WaitForSecondsRealtime(2.0f);
+            Shot("check");
+            yield return null; yield return null; // CaptureScreenshot saves at the end of the frame
+            var rows = new List<Leaderboard.Entry>();
+            (string n, int s, string d, string r, int mv)[] sample = {
+                ("Josh", 1184, "Warlord", "win", 41), ("KnightRider", 1032, "Warlord", "win", 52), ("Grandad Ted", 497, "Knight", "win", 38),
+                ("Bishop Bash", 462, "Knight", "win", 47), ("QueenBee", 391, "Knight", "win", 58), ("Ellie", 377, "Warlord", "draw", 74),
+                ("PawnStar", 176, "Squire", "win", 29), ("Sam", 161, "Squire", "win", 35), ("Castle King", 148, "Squire", "win", 44),
+                ("Rook Rookie", 112, "Knight", "draw", 66) };
+            foreach (var x in sample) rows.Add(new Leaderboard.Entry { name = x.n, score = x.s, difficulty = x.d, result = x.r, moves = x.mv, accuracy = 80, date = "2026-12-06" });
+            Leaderboard.I.ShowSample(rows, "Josh");
+            yield return new WaitForSecondsRealtime(1.0f);
+            Shot("leaderboard");
+            yield return null; yield return null; // CaptureScreenshot saves at the end of the frame
+            Leaderboard.I.Visible = false;
+            Leaderboard.I.Highlight = "";
+            Mode = GameMode.VsAI;
+            HumanColour = Board.White;
+            NewBoard();
+        }
+
         IEnumerator AutoShot()
         {
             Debug.Log("KINGSFALL_AUTOSHOT_BEGIN");
@@ -819,6 +856,7 @@ namespace Kingsfall
             CameraRig.I.SetView(35f, 28f, 7.5f);
             yield return new WaitForSecondsRealtime(1.0f);
             Shot("low_angle");
+            yield return CheckAndLeaderboardShots();
             Mode = GameMode.Showcase;
             yield return Showcase(true);
             yield return ReviewShots();

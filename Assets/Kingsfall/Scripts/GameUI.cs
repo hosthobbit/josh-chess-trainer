@@ -122,7 +122,8 @@ namespace Kingsfall
 
         void Update()
         {
-            if (Input.GetKeyDown(KeyCode.Escape) && Leaderboard.I && Leaderboard.I.Visible) Leaderboard.I.Visible = false;
+            if (Input.GetKeyDown(KeyCode.Escape) && gateOpen) gateOpen = false;
+            else if (Input.GetKeyDown(KeyCode.Escape) && Leaderboard.I && Leaderboard.I.Visible) Leaderboard.I.Visible = false;
             else if (Input.GetKeyDown(KeyCode.Escape) && G && G.Reviewing && !ShowMenu) G.EndReview();
             else if (Input.GetKeyDown(KeyCode.Escape) && G && !G.Busy)
             {
@@ -136,10 +137,11 @@ namespace Kingsfall
             // pointer test against last frame's rects (GUI space, y down)
             Vector2 m = MouseScreen;
             m.y = Screen.height - m.y;
+            m.x -= insetPx; // the GUI is drawn shifted right by the safe-area inset
             m /= scale;
             PointerOverUI = false;
             foreach (var r in uiRects) if (r.Contains(m)) { PointerOverUI = true; break; }
-            if (ShowMenu || Leaderboard.I && Leaderboard.I.Visible) PointerOverUI = true;
+            if (ShowMenu || unlockOpen || gateOpen || Leaderboard.I && Leaderboard.I.Visible) PointerOverUI = true;
         }
 
         void OnGUI()
@@ -160,16 +162,19 @@ namespace Kingsfall
             if (!G || G.Board == null) return;
             BuildStyles();
             // phones (short screens) lay the UI out on a 700-high canvas so text stays readable
-            Compact = Screen.height < 700 || Application.isMobilePlatform;
+            Compact = Screen.height < 700 || Application.isMobilePlatform || PhoneLook;
             float H = Compact ? 700f : 1080f;
             scale = Screen.height / H;
             // keep buttons clear of the iPhone's notch and rounded corners (landscape: left/right insets)
             var safe = Screen.safeArea;
-            float inset = Application.isMobilePlatform ? Mathf.Max(safe.x, Screen.width - safe.xMax) : 0f;
+            float inset = Application.isMobilePlatform ? Mathf.Max(safe.x, Screen.width - safe.xMax) : PhoneLook ? PhoneLookInset : 0f;
+            insetPx = inset;
+            BottomInset = (Application.isMobilePlatform ? safe.y : PhoneLook ? PhoneLookBottom : 0f) / scale; // landscape home indicator
+            canvasH = H;
             GUI.matrix = Matrix4x4.TRS(new Vector3(inset, 0, 0), Quaternion.identity, new Vector3(scale, scale, 1));
             float W = (Screen.width - 2f * inset) / scale;
             // iPhone: Knight, Warlord and the review are part of the Full Game unlock
-            if (Unlock.Applies && !Unlock.Owned && G.Difficulty != Difficulty.Squire) G.Difficulty = Difficulty.Squire;
+            if (Unlock.Applies && Unlock.Locked && G.Difficulty != Difficulty.Squire) G.Difficulty = Difficulty.Squire;
             if (Event.current.type == EventType.Layout) uiRects.Clear();
 
             if (Leaderboard.I && Leaderboard.I.Visible)
@@ -177,12 +182,14 @@ namespace Kingsfall
                 // drawn alone so clicks can't fall through to the menu or board underneath
                 GUI.DrawTexture(new Rect(0, 0, W, H), vignetteTex, ScaleMode.StretchToFill);
                 DrawLeaderboard(W, H);
+                if (gateOpen) DrawGate(W, H);
                 return;
             }
             if (menuFade > 0.01f) DrawMenu(W, H);
             if (menuFade < 0.99f && G.Mode != GameMode.Attract) DrawHud(W, H);
             if (G.Mode == GameMode.Showcase && !string.IsNullOrEmpty(G.ShowcaseCaption)) DrawCaption(W, H);
             if (unlockOpen) DrawUnlock(W, H);
+            if (gateOpen) DrawGate(W, H);
         }
 
         Rect Track(Rect r)
@@ -195,7 +202,14 @@ namespace Kingsfall
 
         /// <summary>Phone-sized screen: compact layouts and touch wording.</summary>
         public static bool Compact { get; private set; }
-        public static bool Touch => Application.isMobilePlatform;
+        public static bool Touch => Application.isMobilePlatform || PhoneLook;
+        /// <summary>QA/App Store screenshots on desktop (--phone-look): the iPhone layout, touch wording and landscape safe-area inset.</summary>
+        public static bool PhoneLook;
+        const float PhoneLookInset = 177f; // 59 pt × 3: iPhone Pro Max landscape side inset
+        const float PhoneLookBottom = 63f; // 21 pt × 3: landscape home indicator
+        /// <summary>GUI units kept clear at the bottom for the home indicator.</summary>
+        public static float BottomInset { get; private set; }
+        float insetPx, canvasH = 700f;
 
         void DrawMenu(float W, float H)
         {
@@ -225,7 +239,7 @@ namespace Kingsfall
             if (Application.platform != RuntimePlatform.WebGLPlayer && GUILayout.Button("Quit", button, GUILayout.Height(46))) Application.Quit();
             GUILayout.EndArea();
 
-            GUI.Label(new Rect(0, H - 46, W, 30), HelpLine, small);
+            GUI.Label(new Rect(0, H - 46 - BottomInset, W, 30), HelpLine, small);
             GUI.color = old;
         }
 
@@ -310,7 +324,7 @@ namespace Kingsfall
             GUILayout.BeginArea(new Rect(pr.x + 60 + col, pr.y + 18, col, ph - 32));
             MenuOptions();
             GUILayout.EndArea();
-            GUI.Label(new Rect(0, H - 52, W, 30), HelpLine, small);
+            GUI.Label(new Rect(0, H - 52 - BottomInset, W, 30), HelpLine, small);
             GUI.color = old;
         }
 
@@ -319,17 +333,29 @@ namespace Kingsfall
 
         bool unlockOpen, gateOpen;
         int gateA, gateB;
-        string gateAnswer = "", gateNote = "";
+        string gateAnswer = "", gateNote = "", gateWhy = "";
+        System.Action gateAction;
 
         void OpenUnlock() { unlockOpen = true; gateOpen = false; }
 
+        /// <summary>The grown-ups check (a sum on a keypad) in front of buying, emailing us and opening web pages.</summary>
+        void OpenGate(string why, System.Action then) { gateOpen = true; gateWhy = why; gateAction = then; gateNote = ""; NewSum(); }
+
         void NewSum() { gateA = UnityEngine.Random.Range(6, 13); gateB = UnityEngine.Random.Range(6, 13); gateAnswer = ""; }
+
+        Rect SheetRect(float W, float H, float ph)
+        {
+            float pw = Mathf.Min(900f, W - 40f);
+            float top = Mathf.Max(8f, (H - BottomInset) * 0.5f - ph * 0.5f);
+            return new Rect(W * 0.5f - pw * 0.5f, top, pw, ph);
+        }
 
         void DrawUnlock(float W, float H)
         {
+            if (gateOpen) return; // the keypad is drawn on top instead
             GUI.DrawTexture(new Rect(0, 0, W, H), vignetteTex, ScaleMode.StretchToFill);
-            float pw = Mathf.Min(900f, W - 40f), ph = 560f;
-            var pr = Track(new Rect(W * 0.5f - pw * 0.5f, H * 0.5f - ph * 0.5f, pw, ph));
+            var pr = Track(SheetRect(W, H, 560f));
+            float pw = pr.width;
             GUI.Box(pr, GUIContent.none, panel);
             var head = new GUIStyle(heading) { fontSize = 36 };
             var line = new GUIStyle(body) { fontSize = 22, wordWrap = true, alignment = TextAnchor.UpperCenter };
@@ -340,23 +366,36 @@ namespace Kingsfall
                 if (GUI.Button(Track(new Rect(pr.center.x - 140, pr.yMax - 110, 280, 70)), "Play!", buttonBig)) unlockOpen = false;
                 return;
             }
-            if (!gateOpen)
-            {
-                GUI.Label(new Rect(pr.x, pr.y + 30, pw, 50), "UNLOCK THE FULL GAME", head);
-                GUI.Label(new Rect(pr.x + 40, pr.y + 100, pw - 80, 200),
-                    "Squire is free to play forever.\n\nThe Full Game adds the Knight and Warlord opponents and Master Aldric's grandmaster review of every game. One payment of " + Unlock.Price + ", no adverts, nothing else to buy.", line);
-                if (!string.IsNullOrEmpty(Unlock.Message)) GUI.Label(new Rect(pr.x + 40, pr.y + 300, pw - 80, 60), Unlock.Message, new GUIStyle(line) { fontSize = 20 });
-                GUI.enabled = !Unlock.Busy;
-                if (GUI.Button(Track(new Rect(pr.center.x - 200, pr.yMax - 200, 400, 74)), Unlock.Busy ? "One moment…" : "Unlock for " + Unlock.Price, buttonBig)) { gateOpen = true; gateNote = ""; NewSum(); }
-                GUI.enabled = true;
-                if (GUI.Button(Track(new Rect(pr.x + 60, pr.yMax - 100, 260, 60)), "Restore purchase", button)) Unlock.Restore();
-                if (GUI.Button(Track(new Rect(pr.xMax - 320, pr.yMax - 100, 260, 60)), "Not now", button)) unlockOpen = false;
-                return;
-            }
+            // only ever show the App Store's own price; until it arrives the button just says "Unlock" and waits
+            string price = Unlock.Price;
+            bool havePrice = !string.IsNullOrEmpty(price);
+            GUI.Label(new Rect(pr.x, pr.y + 30, pw, 50), "UNLOCK THE FULL GAME", head);
+            GUI.Label(new Rect(pr.x + 40, pr.y + 100, pw - 80, 200),
+                "Squire is free to play forever.\n\nThe Full Game adds the Knight and Warlord opponents and Master Aldric's grandmaster review of every game. "
+                + (havePrice ? "One payment of " + price : "One payment") + ", no adverts, nothing else to buy.", line);
+            if (!string.IsNullOrEmpty(Unlock.Message)) GUI.Label(new Rect(pr.x + 40, pr.y + 300, pw - 80, 60), Unlock.Message, new GUIStyle(line) { fontSize = 20 });
+            GUI.enabled = !Unlock.Busy && havePrice;
+            string label = Unlock.Busy ? "One moment…" : havePrice ? "Unlock for " + price : "Unlock";
+            if (GUI.Button(Track(new Rect(pr.center.x - 200, pr.yMax - 200, 400, 74)), label, buttonBig))
+                OpenGate("This opens the App Store payment.", Unlock.Buy);
+            GUI.enabled = true;
+            if (GUI.Button(Track(new Rect(pr.x + 60, pr.yMax - 100, 260, 60)), "Restore purchase", button)) Unlock.Restore();
+            if (GUI.Button(Track(new Rect(pr.xMax - 320, pr.yMax - 100, 260, 60)), "Not now", button)) unlockOpen = false;
+        }
+
+        void DrawGate(float W, float H)
+        {
+            GUI.DrawTexture(new Rect(0, 0, W, H), vignetteTex, ScaleMode.StretchToFill);
+            var pr = Track(SheetRect(W, H, 560f));
+            float pw = pr.width;
+            GUI.Box(pr, GUIContent.none, panel);
+            GUI.Box(pr, GUIContent.none, panel); // doubled: it can sit over the leaderboard
+            var head = new GUIStyle(heading) { fontSize = 36 };
+            var line = new GUIStyle(body) { fontSize = 19, wordWrap = true, alignment = TextAnchor.UpperCenter };
             // grown-ups check: a sum young players can't do yet, typed on a keypad
             GUI.Label(new Rect(pr.x, pr.y + 24, pw, 50), "GROWN-UPS ONLY", head);
             GUI.Label(new Rect(pr.x, pr.y + 80, pw, 50), $"What is {gateA} × {gateB}?   {gateAnswer}{((Time.unscaledTime * 2f) % 2f < 1.2f ? "|" : "")}", new GUIStyle(heading) { fontSize = 34 });
-            if (!string.IsNullOrEmpty(gateNote)) GUI.Label(new Rect(pr.x, pr.y + 128, pw, 30), gateNote, new GUIStyle(line) { fontSize = 19 });
+            if (!string.IsNullOrEmpty(gateNote)) GUI.Label(new Rect(pr.x, pr.y + 128, pw, 30), gateNote, line);
             float kw = 110, kh = 62, kx = pr.center.x - (kw * 6 + 50) * 0.5f, ky = pr.y + 170;
             string[] keys = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "Del", "OK" };
             for (int i = 0; i < keys.Length; i++)
@@ -366,12 +405,18 @@ namespace Kingsfall
                 if (keys[i] == "Del") { if (gateAnswer.Length > 0) gateAnswer = gateAnswer.Substring(0, gateAnswer.Length - 1); }
                 else if (keys[i] == "OK")
                 {
-                    if (int.TryParse(gateAnswer, out int v) && v == gateA * gateB) { gateOpen = false; Unlock.Buy(); }
+                    if (int.TryParse(gateAnswer, out int v) && v == gateA * gateB)
+                    {
+                        gateOpen = false;
+                        var then = gateAction; gateAction = null;
+                        then?.Invoke();
+                    }
                     else { gateNote = "Not quite. Here's a new one."; NewSum(); }
                 }
                 else if (gateAnswer.Length < 3) gateAnswer += keys[i];
             }
-            if (GUI.Button(Track(new Rect(pr.center.x - 130, pr.yMax - 100, 260, 60)), "Cancel", button)) gateOpen = false;
+            if (!string.IsNullOrEmpty(gateWhy)) GUI.Label(new Rect(pr.x + 40, ky + 2 * (kh + 12) + 14, pw - 80, 60), gateWhy, line);
+            if (GUI.Button(Track(new Rect(pr.center.x - 130, pr.yMax - 100, 260, 60)), "Cancel", button)) { gateOpen = false; gateAction = null; }
         }
 
         // ------------------------------------------------------------ HUD
@@ -596,6 +641,16 @@ namespace Kingsfall
             float y = r.y + 80;
             if (!G.ScoreSubmitted)
             {
+                // the phone keyboard covers the bottom of the screen: lift the name row above it while it's up
+                if (keyboard != null && keyboard.status == TouchScreenKeyboard.Status.Visible)
+                {
+                    float kbTop = canvasH - TouchScreenKeyboard.area.height / scale;
+                    if (y + 50f > kbTop)
+                    {
+                        y = Mathf.Max(8f, kbTop - 58f);
+                        GUI.Box(new Rect(r.x - 10, y - 8, r.width + 20, 58), GUIContent.none, panel);
+                    }
+                }
                 if (nameField == null) nameField = PlayerPrefs.GetString("playerName", "");
                 if (typingFor != G.Score) { typingFor = G.Score; Typing = !Touch; } // ready to type after each scored game (keyboards only)
                 GUI.Label(new Rect(r.x + 60, y, 110, 40), "Your name", new GUIStyle(body) { fontSize = 20 });
@@ -650,9 +705,22 @@ namespace Kingsfall
             else
             {
                 bool marked = false;
-                for (int i = 0; i < lb.Top.Count && i < maxRows; i++)
+                int shown = 0;
+                for (int i = 0; i < lb.Top.Count && shown < maxRows; i++)
                 {
                     var e = lb.Top[i];
+                    if (HiddenNames.Contains(e.name)) continue; // reported on this phone
+                    shown++;
+                    bool picked = reportPick == e;
+                    if (picked)
+                    {
+                        var old = GUI.color;
+                        GUI.color = new Color(0.85f, 0.3f, 0.2f, 0.28f);
+                        GUI.DrawTexture(new Rect(r.x + 16, y - 2, r.width - 32, 32), lineTex);
+                        GUI.color = old;
+                    }
+                    // tap a row to choose it for "Report this name"
+                    if (GUI.Button(new Rect(r.x + 16, y - 2, r.width - 32, 32), GUIContent.none, GUIStyle.none)) { reportPick = picked ? null : e; reportStatus = ""; }
                     bool mine = !marked && !string.IsNullOrEmpty(lb.Highlight) && e.name == lb.Highlight;
                     if (mine)
                     {
@@ -673,10 +741,51 @@ namespace Kingsfall
                     y += 34;
                 }
             }
-            GUI.Label(new Rect(r.x + 30, r.yMax - 90, r.width - 60, 30), "Score: win 100 / 300 / 800 by level (a draw scores a third) + accuracy + quick win + captures. Hints and undos cost a little.", new GUIStyle(small) { fontSize = 16 });
-            if (GUI.Button(new Rect(r.x + r.width * 0.5f - 110, r.yMax - 60, 220, 46), "Close", button)) lb.Visible = false;
-            if (GUI.Button(new Rect(r.xMax - 250, r.yMax - 60, 220, 46), "Report a name", button))
-                Application.OpenURL("mailto:info@hosthobbit.com?subject=" + UnityEngine.Networking.UnityWebRequest.EscapeURL("Josh's Chess Trainer: leaderboard name"));
+            string foot = !string.IsNullOrEmpty(reportStatus) ? reportStatus
+                : reportPick != null ? $"Report \"{NameFilter.Shown(reportPick.name)}\"? It will be hidden on this phone and we'll be told by email."
+                : "Score: win 100 / 300 / 800 by level (a draw scores a third) + accuracy + quick win + captures. Hints and undos cost a little.";
+            var footStyle = new GUIStyle(small) { fontSize = 16, wordWrap = true };
+            if (!string.IsNullOrEmpty(reportStatus) || reportPick != null) footStyle.normal.textColor = Parchment;
+            GUI.Label(new Rect(r.x + 30, r.yMax - 100, r.width - 60, 40), foot, footStyle);
+            if (GUI.Button(new Rect(r.x + 30, r.yMax - 60, 220, 46), "Privacy", button))
+                OpenGate("This opens our privacy policy in Safari.", () => Application.OpenURL(PrivacyUrl));
+            if (GUI.Button(new Rect(r.x + r.width * 0.5f - 110, r.yMax - 60, 220, 46), "Close", button)) { lb.Visible = false; reportPick = null; reportStatus = ""; }
+            if (GUI.Button(new Rect(r.xMax - 250, r.yMax - 60, 220, 46), reportPick != null ? "Report this name" : "Report a name", button))
+            {
+                if (reportPick == null) reportStatus = "Tap the name you want to report first, then tap Report.";
+                else { var e = reportPick; OpenGate("This hides the name on this phone and opens an email to us about it.", () => ReportName(e)); }
+            }
+        }
+
+        const string PrivacyUrl = "https://hosthobbit.github.io/josh-chess-trainer/privacy.html";
+        const string ReportEmail = "info@hosthobbit.com";
+        Leaderboard.Entry reportPick;
+        string reportStatus = "";
+        HashSet<string> hiddenNames;
+
+        /// <summary>Names reported on this phone. They stay hidden here even if the email never gets sent.</summary>
+        HashSet<string> HiddenNames
+        {
+            get
+            {
+                if (hiddenNames == null)
+                {
+                    hiddenNames = new HashSet<string>();
+                    foreach (var n in PlayerPrefs.GetString("hiddenNames", "").Split('\n')) if (n.Length > 0) hiddenNames.Add(n);
+                }
+                return hiddenNames;
+            }
+        }
+
+        void ReportName(Leaderboard.Entry e)
+        {
+            if (HiddenNames.Add(e.name)) { PlayerPrefs.SetString("hiddenNames", string.Join("\n", hiddenNames)); PlayerPrefs.Save(); }
+            string body = $"Please check this name on the Josh's Chess Trainer leaderboard:\n\nName: {e.name}\nScore: {e.score}\nLevel: {e.difficulty}\nDate: {e.date}\n";
+            Application.OpenURL("mailto:" + ReportEmail + "?subject=" + System.Uri.EscapeDataString("Josh's Chess Trainer: leaderboard name")
+                + "&body=" + System.Uri.EscapeDataString(body));
+            // there's no way to tell whether Mail opened (e.g. no mail account), so always show the address too
+            reportStatus = $"\"{NameFilter.Shown(e.name)}\" is now hidden on this phone. If no email opened, please email {ReportEmail} with the name.";
+            reportPick = null;
         }
 
         // ------------------------------------------------------------ piece voices and review

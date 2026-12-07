@@ -20,15 +20,22 @@ namespace Kingsfall
         [DllImport("__Internal")] static extern void KfStoreRestore();
         static bool started;
         static void Go() { if (!started) { started = true; KfStoreStart(); } }
-        public static bool Owned { get { Go(); return KfStoreState() == 2; } }
-        public static bool Busy { get { Go(); int s = KfStoreState(); return s == 0 || s == 3; } }
-        public static string Price { get { Go(); var p = KfStorePrice(); return string.IsNullOrEmpty(p) ? "£2.99" : p; } }
+        /// <summary>0 still checking, 1 locked (known), 2 unlocked, 3 buying or waiting for Ask to Buy.</summary>
+        public static int State { get { Go(); return KfStoreState(); } }
+        public static bool Owned => State == 2;
+        /// <summary>Definitely not bought. Never true while StoreKit is still checking.</summary>
+        public static bool Locked => State == 1;
+        public static bool Busy { get { int s = State; return s == 0 || s == 3; } }
+        /// <summary>The App Store's own price for this account's storefront, or "" until StoreKit has answered (never a made-up price).</summary>
+        public static string Price { get { Go(); return KfStorePrice() ?? ""; } }
         public static string Message { get { Go(); return KfStoreMessage(); } }
         public static void Buy() { Go(); KfStoreBuy(); }
         public static void Restore() { Go(); KfStoreRestore(); }
         public static bool Applies => true;
 #else
+        public static int State => 2;
         public static bool Owned => true;
+        public static bool Locked => false;
         public static bool Busy => false;
         public static string Price => "";
         public static string Message => "";

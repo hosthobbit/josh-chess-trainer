@@ -22,6 +22,8 @@ for _ in $(seq 50); do [[ -e /tmp/.X11-unix/X$disp ]] && break; sleep 0.1; done
 cores=$(nproc); quota=$(( cores > 2 ? (cores - 2) * 100 : 100 ))
 # REVIEW_ONLY=1 runs just the grandmaster review part
 mode=(--autoshot "$(realpath "$OUT")"); [[ -n "${REVIEW_ONLY:-}" ]] && mode+=(--review-only)
+# PHONE_LOOK=1 uses the iPhone layout (App Store screenshots)
+[[ -n "${PHONE_LOOK:-}" ]] && mode+=(--phone-look)
 set +e
 env -u WAYLAND_DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE \
   PULSE_SERVER=unix:/nonexistent PIPEWIRE_REMOTE=/nonexistent SDL_AUDIODRIVER=dummy \

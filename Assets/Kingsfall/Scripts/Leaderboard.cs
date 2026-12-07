@@ -31,6 +31,12 @@ namespace Kingsfall
             StartCoroutine(Fetch());
         }
 
+        /// <summary>QA/App Store screenshots: show made-up rows without touching the network.</summary>
+        public void ShowSample(List<Entry> rows, string highlight)
+        {
+            Top = rows; Loading = false; Error = ""; Highlight = highlight; Visible = true;
+        }
+
         public IEnumerator Fetch()
         {
             Loading = true;
