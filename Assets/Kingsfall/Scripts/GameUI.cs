@@ -167,9 +167,9 @@ namespace Kingsfall
             scale = Screen.height / H;
             // keep buttons clear of the iPhone's notch and rounded corners (landscape: left/right insets)
             var safe = Screen.safeArea;
-            float inset = Application.isMobilePlatform ? Mathf.Max(safe.x, Screen.width - safe.xMax) : PhoneLook ? PhoneLookInset : 0f;
+            float inset = Application.isMobilePlatform ? Mathf.Max(safe.x, Screen.width - safe.xMax) : TabletLook ? 0f : PhoneLook ? PhoneLookInset : 0f;
             insetPx = inset;
-            BottomInset = (Application.isMobilePlatform ? safe.y : PhoneLook ? PhoneLookBottom : 0f) / scale; // landscape home indicator
+            BottomInset = (Application.isMobilePlatform ? safe.y : TabletLook ? TabletLookBottom : PhoneLook ? PhoneLookBottom : 0f) / scale; // landscape home indicator
             canvasH = H;
             GUI.matrix = Matrix4x4.TRS(new Vector3(inset, 0, 0), Quaternion.identity, new Vector3(scale, scale, 1));
             float W = (Screen.width - 2f * inset) / scale;
@@ -207,6 +207,9 @@ namespace Kingsfall
         public static bool PhoneLook;
         const float PhoneLookInset = 177f; // 59 pt × 3: iPhone Pro Max landscape side inset
         const float PhoneLookBottom = 63f; // 21 pt × 3: landscape home indicator
+        /// <summary>QA/App Store iPad screenshots (--tablet-look, sets PhoneLook too): no side inset, 20 pt × 3 home indicator.</summary>
+        public static bool TabletLook;
+        const float TabletLookBottom = 60f;
         /// <summary>GUI units kept clear at the bottom for the home indicator.</summary>
         public static float BottomInset { get; private set; }
         float insetPx, canvasH = 700f;
@@ -336,7 +339,7 @@ namespace Kingsfall
         string gateAnswer = "", gateNote = "", gateWhy = "";
         System.Action gateAction;
 
-        void OpenUnlock() { unlockOpen = true; gateOpen = false; }
+        public void OpenUnlock() { unlockOpen = true; gateOpen = false; }
 
         /// <summary>The grown-ups check (a sum on a keypad) in front of buying, emailing us and opening web pages.</summary>
         void OpenGate(string why, System.Action then) { gateOpen = true; gateWhy = why; gateAction = then; gateNote = ""; NewSum(); }
@@ -491,21 +494,24 @@ namespace Kingsfall
             // bottom bar
             float bw = 170, gap = 12;
             int count = G.Mode == GameMode.Showcase ? 2 : 6;
+            // narrow screens (iPad 4:3 is ~930 wide on the compact canvas): shrink the buttons so all six fit
+            bw = Mathf.Min(bw, (W - 24f - (count - 1) * gap) / count);
+            var barButton = bw < 170 ? new GUIStyle(button) { fontSize = 20, padding = new RectOffset(6, 6, 6, 6) } : button;
             float total = count * bw + (count - 1) * gap;
             float x = W * 0.5f - total * 0.5f, y = H - 84;
-            if (GUI.Button(Track(new Rect(x, y, bw, 54)), "Menu", button)) ShowMenu = true;
+            if (GUI.Button(Track(new Rect(x, y, bw, 54)), "Menu", barButton)) ShowMenu = true;
             x += bw + gap;
             if (G.Mode != GameMode.Showcase)
             {
                 GUI.enabled = !G.Busy && G.Played.Count > 0;
-                if (GUI.Button(Track(new Rect(x, y, bw, 54)), "Undo", button)) G.Undo();
+                if (GUI.Button(Track(new Rect(x, y, bw, 54)), "Undo", barButton)) G.Undo();
                 GUI.enabled = true;
                 x += bw + gap;
                 GUI.enabled = G.IsHumanTurn && !G.HintPending;
-                if (GUI.Button(Track(new Rect(x, y, bw, 54)), "Hint", button)) G.RequestHint();
+                if (GUI.Button(Track(new Rect(x, y, bw, 54)), "Hint", barButton)) G.RequestHint();
                 GUI.enabled = true;
                 x += bw + gap;
-                if (GUI.Button(Track(new Rect(x, y, bw, 54)), "Flip View", button))
+                if (GUI.Button(Track(new Rect(x, y, bw, 54)), "Flip View", barButton))
                     CameraRig.I.SetSide(CameraRig.I.Yaw > 90f && CameraRig.I.Yaw < 270f ? Board.White : Board.Black);
                 x += bw + gap;
                 var ch = Choreographer.I;
@@ -513,7 +519,7 @@ namespace Kingsfall
                 x += bw + gap;
             }
             GUI.enabled = G.Busy;
-            if (GUI.Button(Track(new Rect(x, y, bw, 54)), "Skip ▶▶", button)) G.Skip();
+            if (GUI.Button(Track(new Rect(x, y, bw, 54)), "Skip ▶▶", barButton)) G.Skip();
             GUI.enabled = true;
 
             if (!string.IsNullOrEmpty(G.HintText) && G.Mode != GameMode.Showcase)
@@ -746,7 +752,7 @@ namespace Kingsfall
                 : "Score: win 100 / 300 / 800 by level (a draw scores a third) + accuracy + quick win + captures. Hints and undos cost a little.";
             var footStyle = new GUIStyle(small) { fontSize = 16, wordWrap = true };
             if (!string.IsNullOrEmpty(reportStatus) || reportPick != null) footStyle.normal.textColor = Parchment;
-            GUI.Label(new Rect(r.x + 30, r.yMax - 100, r.width - 60, 40), foot, footStyle);
+            GUI.Label(new Rect(r.x + 30, r.yMax - 116, r.width - 60, 52), foot, footStyle); // room for two lines on narrow (iPad) screens
             if (GUI.Button(new Rect(r.x + 30, r.yMax - 60, 220, 46), "Privacy", button))
                 OpenGate("This opens our privacy policy in Safari.", () => Application.OpenURL(PrivacyUrl));
             if (GUI.Button(new Rect(r.x + r.width * 0.5f - 110, r.yMax - 60, 220, 46), "Close", button)) { lb.Visible = false; reportPick = null; reportStatus = ""; }

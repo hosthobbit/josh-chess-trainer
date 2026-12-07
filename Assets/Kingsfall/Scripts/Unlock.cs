@@ -33,15 +33,17 @@ namespace Kingsfall
         public static void Restore() { Go(); KfStoreRestore(); }
         public static bool Applies => true;
 #else
-        public static int State => 2;
-        public static bool Owned => true;
-        public static bool Locked => false;
+        /// <summary>Desktop QA only (--unlock-preview): draw the iPhone's locked state with a sample price, for the App Store review screenshot.</summary>
+        public static bool Preview;
+        public static int State => Preview ? 1 : 2;
+        public static bool Owned => !Preview;
+        public static bool Locked => Preview;
         public static bool Busy => false;
-        public static string Price => "";
+        public static string Price => Preview ? "£2.99" : "";
         public static string Message => "";
         public static void Buy() { }
         public static void Restore() { }
-        public static bool Applies => false;
+        public static bool Applies => Preview;
 #endif
     }
 }

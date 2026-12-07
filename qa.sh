@@ -24,6 +24,10 @@ cores=$(nproc); quota=$(( cores > 2 ? (cores - 2) * 100 : 100 ))
 mode=(--autoshot "$(realpath "$OUT")"); [[ -n "${REVIEW_ONLY:-}" ]] && mode+=(--review-only)
 # PHONE_LOOK=1 uses the iPhone layout (App Store screenshots)
 [[ -n "${PHONE_LOOK:-}" ]] && mode+=(--phone-look)
+# TABLET_LOOK=1 uses the iPad layout (compact UI, no side inset, 60 px home indicator)
+[[ -n "${TABLET_LOOK:-}" ]] && mode+=(--tablet-look)
+# UNLOCK_PREVIEW=1 shoots the locked menu + unlock sheet (App Store purchase review screenshot)
+[[ -n "${UNLOCK_PREVIEW:-}" ]] && mode+=(--unlock-preview)
 set +e
 env -u WAYLAND_DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE \
   PULSE_SERVER=unix:/nonexistent PIPEWIRE_REMOTE=/nonexistent SDL_AUDIODRIVER=dummy \

@@ -86,6 +86,8 @@ namespace Kingsfall
                 if (args[i] == "--autoshot" && i + 1 < args.Length) { autoshot = true; autoshotDir = args[i + 1]; }
                 if (args[i] == "--review-only") reviewOnly = true;
                 if (args[i] == "--phone-look") GameUI.PhoneLook = true;
+                if (args[i] == "--tablet-look") GameUI.PhoneLook = GameUI.TabletLook = true;
+                if (args[i] == "--unlock-preview") Unlock.Preview = true;
             }
             if (autoshot) { StartCoroutine(AutoShot()); return; }
             StartAttract();
@@ -838,6 +840,23 @@ namespace Kingsfall
             Debug.Log("KINGSFALL_AUTOSHOT_BEGIN");
             SoundBank.I.MasterVolume = 0f; // automated runs must stay silent
             if (reviewOnly) { yield return ReviewShots(); Application.Quit(); yield break; }
+            if (Unlock.Preview)
+            {
+                // App Store in-app purchase review screenshot: the menu with locked opponents, then the unlock sheet
+                // not StartAttract(): its ResetWorld() stops every coroutine, including this one
+                Mode = GameMode.VsAI;
+                NewBoard();
+                CameraRig.I.UserControl = false;
+                CameraRig.I.SetSide(Board.White, true);
+                GameUI.I.ShowMenu = true;
+                yield return new WaitForSecondsRealtime(3f);
+                Shot("iap_menu_locked");
+                GameUI.I.OpenUnlock();
+                yield return new WaitForSecondsRealtime(1.5f);
+                Shot("iap_unlock");
+                yield return new WaitForSecondsRealtime(1f);
+                Application.Quit(); yield break;
+            }
             Mode = GameMode.VsAI;
             NewBoard();
             CameraRig.I.UserControl = false;
