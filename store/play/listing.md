@@ -17,8 +17,10 @@ The full description is in `full-description.txt`, ready to paste. It's plain Br
 - **App or game:** Game. **Category:** Board. **Tags** (up to 5): Chess, Board, Strategy, Offline, Single player.
 - **Free or paid:** Free, with one in-app product (below). Once an app is published as free, it can't be changed to paid.
 - **Contains ads:** No.
+- **Developer name:** WSL Web Limited (the Play account). The privacy policy names WSL Web Limited as developer and data controller for the Android app (live since 8 Dec).
+- **Target audience:** 13+ (decided by Mike). Keep the listing general-audience, with no "kids" wording.
 - **Contact email:** info@hosthobbit.com. No phone (same as iOS). **Website:** https://hosthobbit.github.io/josh-chess-trainer/support.html (optional).
-- **Privacy policy:** https://hosthobbit.github.io/josh-chess-trainer/privacy.html. It needs the Android paragraph first; see PLAY-SETUP.md.
+- **Privacy policy:** https://hosthobbit.github.io/josh-chess-trainer/privacy.html (Android / Google Play wording live since 8 Dec, gh-pages commit 340e54f).
 
 ## In-app product (Monetise → Products → In-app products)
 - **Product ID:** `uk.co.wslweb.joshschess.fullgame`. It must match exactly, because the code asks for this ID. Product IDs can't be reused or changed after creation.

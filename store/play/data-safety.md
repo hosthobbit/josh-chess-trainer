@@ -37,4 +37,4 @@ Play Console → Policy and programmes → App content → Data safety. Draft on
 - **Is collection required?** No: the user chooses to post a score.
 
 ## Privacy policy URL
-Required. The live page `https://hosthobbit.github.io/josh-chess-trainer/privacy.html` currently talks about the iPhone and Apple only. Before submitting, it needs an Android paragraph (proposed text in PLAY-SETUP.md). That is a live-site change, so it needs Mike's OK.
+`https://hosthobbit.github.io/josh-chess-trainer/privacy.html`: updated on 8 Dec 2026 for Android and Google Play (WSL Web Limited as controller).

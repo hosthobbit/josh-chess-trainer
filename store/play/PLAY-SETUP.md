@@ -18,7 +18,7 @@ Prepared by Claude on 8 Dec 2026, on branch `android-play`. **Nothing has been d
 | `screenshots/tablet-10in/` | 2560×1440 |
 | `content-rating.md` | IARC questionnaire answers |
 | `data-safety.md` | Data safety form answers, checked against the code |
-| `target-audience.md` | 13+ vs including under-13s (Families policy): **Mike decides** |
+| `target-audience.md` | **Decided: 13+**, general listing, no Families programme |
 
 ## 2. The build
 - **Build command:** `./build-android.sh`, which runs batch mode with `-nographics`. It regenerates assets, then builds `Build/Android/JoshsChessTrainer.aab`.
@@ -93,11 +93,11 @@ java -jar ~/.local/opt/bundletool/bundletool.jar dump manifest --bundle=Build/An
    - Name "Josh's Chess Trainer", default language English (United Kingdom), Game, Free.
    - Tick the declarations (Developer Programme Policies, US export laws).
 2. **App content** (Policy → App content):
-   - **Privacy policy:** the URL from `listing.md`. Publish the Android paragraph first (section 8).
+   - **Privacy policy:** https://hosthobbit.github.io/josh-chess-trainer/privacy.html (already covers Android).
    - **App access:** "All functionality is available without special access". The free part needs no login. Reviewers can buy the unlock with a test card, or add them as licence testers.
    - **Ads:** No.
    - **Content rating:** see `content-rating.md`.
-   - **Target audience:** see `target-audience.md`. **Mike decides.**
+   - **Target audience:** 13–15, 16–17 and 18+ only. Answer "No" to appealing to children; the app is a general chess trainer (see `target-audience.md`).
    - **Data safety:** see `data-safety.md`.
    - **Government apps:** No. **Financial features:** none. **Health:** none.
    - **News app:** No.
@@ -117,16 +117,23 @@ java -jar ~/.local/opt/bundletool/bundletool.jar dump manifest --bundle=Build/An
 6. **Closed testing requirement:** new *personal* developer accounts must run a 12-tester, 14-day closed test before production. WSL Web Limited is an **organisation** account, so this shouldn't apply. If Play Console still shows the requirement, it does.
 7. **Production:** create a release from the tested bundle, choose countries (UK at least), then send for review.
 
-## 8. Privacy policy: Android paragraph (needs Mike's OK; this is a live-site change on gh-pages)
-The live page says "iPhone" and "Apple" only. Suggested additions:
-- Under **Purchases**: "On Android, the Full Game is bought through Google Play. Google handles the payment, and we never see your card or Google account details. Google's privacy policy covers that part: policies.google.com/privacy."
-- Under **What stays on your iPhone**: change the heading to "What stays on your device", and change "your iPhone" to "your phone or tablet".
-- Add: "On Android, Master Aldric speaks using your device's own text-to-speech service. The text he speaks is passed to that service on your device."
-- **Who we are:** the iOS app is sold by DMK Media & Photography Ltd, but the Play developer is **WSL Web Limited**. Mike should decide whether the policy names WSL Web Limited as the controller for the Android app, or names both companies.
+## 8. Privacy policy: DONE (8 Dec 2026)
+The live page https://hosthobbit.github.io/josh-chess-trainer/privacy.html (gh-pages commit 340e54f) now covers Android:
+- WSL Web Limited is the developer and data controller for the Android app; DMK Media & Photography Ltd stays as the iPhone/iPad publisher.
+- Google Play handles payments.
+- Text-to-speech runs on the device.
+- Leaderboard data is sent over HTTPS only when the player chooses, and isn't shared.
+- No adverts, analytics or tracking.
+- Deletion by email.
 
-## 9. Decisions for Mike
-1. **Target audience:** 13+ (simplest) or including under-13s (Families policy, plus a leaderboard tweak). See `target-audience.md`.
-2. **Data controller / developer name** on the policy and listing: WSL Web Limited (the Play account) vs DMK Media (iOS).
-3. **Publishing the privacy page update** (live gh-pages change).
-4. **Which feature graphic:** bishop (default) or queen.
-5. **Whether to declare "Name"** in Data safety (recommended: yes, because nicknames may be real first names).
+The source copy is `store/site/docs/privacy.html`.
+
+## 9. Decisions
+**Made by Mike on 8 Dec:**
+- Target audience 13+, general listing, no Families programme.
+- Developer name WSL Web Limited.
+- Privacy page published.
+
+**Still open:**
+1. **Which feature graphic:** bishop (default) or queen.
+2. **Whether to declare "Name"** in Data safety (recommended: yes, because nicknames may be real first names).
