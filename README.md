@@ -50,6 +50,8 @@ Voices use [Piper](https://github.com/rhasspy/piper), an offline neural text-to-
 
 `./build-web.sh` builds the browser version to `Build/WebGL` (the page template is `Assets/WebGLTemplates/Chess`); it's published by pushing that folder plus a `.nojekyll` file to the `gh-pages` branch. Browsers have no threads, so there the engine runs on the main thread with shorter thinking times (`Scripts/EngineJob.cs`).
 
+`./build-android.sh` builds the signed Google Play bundle to `Build/Android/JoshsChessTrainer.aab` (IL2CPP, ARM64, target API 36). It needs Unity's Android Build Support module and the upload key settings in `~/.config/josh-chess-secrets/android-upload.env`, which are never kept in git. Raise `ANDROID_VERSION_CODE` for every new upload. On Android the Full Game unlock goes through Google Play Billing (Unity IAP, `Scripts/Unlock.cs`), and the grandmaster speaks with the phone's own text-to-speech (`Scripts/AndroidSpeech.cs`). The store kit is in `store/play/`; see `store/play/PLAY-SETUP.md`.
+
 Testing without a GPU: `./qa.sh <dir>` runs the scripted screenshot test on a virtual screen with software rendering, `node web-qa.mjs <url> <dir>` drives the browser build in headless Chromium, and `node mobile-qa.mjs <url> <dir>` does the same as a landscape phone with touch.
 
 Code lives in `Assets/Kingsfall/`:

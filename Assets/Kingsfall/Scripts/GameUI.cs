@@ -380,7 +380,11 @@ namespace Kingsfall
             GUI.enabled = !Unlock.Busy && havePrice;
             string label = Unlock.Busy ? "One moment…" : havePrice ? "Unlock for " + price : "Unlock";
             if (GUI.Button(Track(new Rect(pr.center.x - 200, pr.yMax - 200, 400, 74)), label, buttonBig))
+#if UNITY_ANDROID && !UNITY_EDITOR
+                OpenGate("This opens the Google Play payment.", Unlock.Buy);
+#else
                 OpenGate("This opens the App Store payment.", Unlock.Buy);
+#endif
             GUI.enabled = true;
             if (GUI.Button(Track(new Rect(pr.x + 60, pr.yMax - 100, 260, 60)), "Restore purchase", button)) Unlock.Restore();
             if (GUI.Button(Track(new Rect(pr.xMax - 320, pr.yMax - 100, 260, 60)), "Not now", button)) unlockOpen = false;
@@ -669,7 +673,7 @@ namespace Kingsfall
                 {
 #if UNITY_WEBGL && !UNITY_EDITOR
                     if (Touch) { nameField = CleanName(WebPromptName(nameField)); Typing = false; } else
-#elif UNITY_IOS && !UNITY_EDITOR
+#elif (UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
                     if (Touch) { keyboard = TouchScreenKeyboard.Open(nameField, TouchScreenKeyboardType.Default, false, false, false, false, "Your name", 16); Typing = false; } else
 #endif
                     Typing = true;
@@ -754,7 +758,11 @@ namespace Kingsfall
             if (!string.IsNullOrEmpty(reportStatus) || reportPick != null) footStyle.normal.textColor = Parchment;
             GUI.Label(new Rect(r.x + 30, r.yMax - 116, r.width - 60, 52), foot, footStyle); // room for two lines on narrow (iPad) screens
             if (GUI.Button(new Rect(r.x + 30, r.yMax - 60, 220, 46), "Privacy", button))
+#if UNITY_ANDROID && !UNITY_EDITOR
+                OpenGate("This opens our privacy policy in your web browser.", () => Application.OpenURL(PrivacyUrl));
+#else
                 OpenGate("This opens our privacy policy in Safari.", () => Application.OpenURL(PrivacyUrl));
+#endif
             if (GUI.Button(new Rect(r.x + r.width * 0.5f - 110, r.yMax - 60, 220, 46), "Close", button)) { lb.Visible = false; reportPick = null; reportStatus = ""; }
             if (GUI.Button(new Rect(r.xMax - 250, r.yMax - 60, 220, 46), reportPick != null ? "Report this name" : "Report a name", button))
             {

@@ -22,3 +22,7 @@ mono_crash.*
 
 # Piper TTS engine + voice models (fetched by Tools/setup_piper.sh)
 Tools/piper/
+
+# Android (Gradle/CMake scratch written to the project root by the Android build)
+.utmp/
+/build/

@@ -178,6 +178,114 @@ namespace Kingsfall.EditorTools
             BuildWebGL();
         }
 
+        const string AndroidPath = "Build/Android/JoshsChessTrainer.aab";
+
+        /// <summary>
+        /// Google Play: a signed Android App Bundle (IL2CPP, ARM64) at Build/Android/JoshsChessTrainer.aab.
+        /// Signing comes from the environment (set by build-android.sh from ~/.config/josh-chess-secrets, never from git):
+        /// ANDROID_KEYSTORE, ANDROID_KEYSTORE_PASS, ANDROID_KEY_ALIAS, ANDROID_KEY_PASS. ANDROID_VERSION_CODE (default 1).
+        /// </summary>
+        public static void BuildAndroid()
+        {
+            ConfigureProject();
+            var android = UnityEditor.Build.NamedBuildTarget.Android;
+            PlayerSettings.SetApplicationIdentifier(android, "uk.co.wslweb.joshschess");
+            PlayerSettings.bundleVersion = Environment.GetEnvironmentVariable("ANDROID_VERSION_NAME") ?? "1.0";
+            PlayerSettings.Android.bundleVersionCode = int.Parse(Environment.GetEnvironmentVariable("ANDROID_VERSION_CODE") ?? "1");
+            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
+            PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)36; // Google Play: new apps and updates must target Android 16 (API 36) from 31 Aug 2026
+            PlayerSettings.SetScriptingBackend(android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.Vulkan, GraphicsDeviceType.OpenGLES3 });
+            PlayerSettings.Android.forceInternetPermission = false; // UnityWebRequest (leaderboard) adds INTERNET itself
+            PlayerSettings.Android.forceSDCardPermission = false;
+            // same as the iPhone: landscape only, either way up
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
+            PlayerSettings.allowedAutorotateToLandscapeLeft = true;
+            PlayerSettings.allowedAutorotateToLandscapeRight = true;
+            PlayerSettings.allowedAutorotateToPortrait = false;
+            PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+            PlayerSettings.runInBackground = false;
+            PlayerSettings.statusBarHidden = true;
+            PlayerSettings.Android.renderOutsideSafeArea = true; // GameUI keeps buttons inside Screen.safeArea itself
+            // Unity IAP's own purchase analytics off on Android (Unity Analytics is not used; keeps the Data safety form simple)
+            PlayerSettings.SetScriptingDefineSymbols(android, "DISABLE_RUNTIME_IAP_ANALYTICS");
+            SetAndroidIcons();
+
+            string ks = Environment.GetEnvironmentVariable("ANDROID_KEYSTORE");
+            if (string.IsNullOrEmpty(ks) || !File.Exists(ks)) throw new Exception("ANDROID_KEYSTORE not set or missing: run ./build-android.sh");
+            PlayerSettings.Android.useCustomKeystore = true;
+            PlayerSettings.Android.keystoreName = ks;
+            PlayerSettings.Android.keystorePass = Environment.GetEnvironmentVariable("ANDROID_KEYSTORE_PASS");
+            PlayerSettings.Android.keyaliasName = Environment.GetEnvironmentVariable("ANDROID_KEY_ALIAS");
+            PlayerSettings.Android.keyaliasPass = Environment.GetEnvironmentVariable("ANDROID_KEY_PASS");
+
+            EditorUserBuildSettings.buildAppBundle = true;
+            EditorUserBuildSettings.exportAsGoogleAndroidProject = false;
+            Directory.CreateDirectory(Path.GetDirectoryName(AndroidPath));
+            if (File.Exists(AndroidPath)) File.Delete(AndroidPath);
+            BuildReport report;
+            bool hardwareStats = SetHardwareStats(false); // no Unity hardware statistics from the Play build (put back afterwards for the other platforms)
+            try
+            {
+                report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                {
+                    scenes = new[] { ScenePath },
+                    locationPathName = AndroidPath,
+                    target = BuildTarget.Android,
+                    options = BuildOptions.None,
+                });
+            }
+            finally
+            {
+                // never leave the passwords in the editor session or the keystore path in ProjectSettings
+                PlayerSettings.Android.keystorePass = "";
+                PlayerSettings.Android.keyaliasPass = "";
+                PlayerSettings.Android.useCustomKeystore = false;
+                PlayerSettings.Android.keystoreName = "";
+                SetHardwareStats(hardwareStats);
+            }
+            if (report.summary.result != BuildResult.Succeeded) throw new Exception("Android build failed: " + report.summary.result);
+            Debug.Log($"KINGSFALL_ANDROID_OK size={report.summary.totalSize / (1024 * 1024)}MB");
+        }
+
+        /// <summary>Player Settings "Enable hardware statistics" (no public API in Unity 6). Returns the previous value.</summary>
+        static bool SetHardwareStats(bool on)
+        {
+            var so = new SerializedObject(Unsupported.GetSerializedAssetInterfaceSingleton("PlayerSettings"));
+            var p = so.FindProperty("submitAnalytics");
+            if (p == null) { Debug.LogWarning("KINGSFALL: submitAnalytics setting not found"); return true; }
+            bool was = p.boolValue;
+            p.boolValue = on;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            Debug.Log($"KINGSFALL: hardware statistics {(on ? "on" : "off")} (was {(was ? "on" : "off")})");
+            return was;
+        }
+
+        /// <summary>Adaptive launcher icon from the store icon (full-bleed art on the foreground layer).</summary>
+        static void SetAndroidIcons()
+        {
+#if !UNITY_ANDROID
+            throw new Exception("Switch to the Android build target first (build-android.sh passes -buildTarget Android)");
+#else
+            var icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Kingsfall/Icons/AndroidIcon.png");
+            var back = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Kingsfall/Icons/AndroidIconBack.png");
+            if (!icon || !back) throw new Exception("Android icons missing in Assets/Kingsfall/Icons");
+            var android = UnityEditor.Build.NamedBuildTarget.Android;
+            var kind = UnityEditor.Android.AndroidPlatformIconKind.Adaptive;
+            var icons = PlayerSettings.GetPlatformIcons(android, kind);
+            foreach (var pi in icons) pi.SetTextures(back, icon);
+            PlayerSettings.SetPlatformIcons(android, kind, icons);
+#endif
+        }
+
+        public static void GenerateAndBuildAndroid()
+        {
+            GenerateAll();
+            BuildAndroid();
+        }
+
         // ------------------------------------------------------------ project settings
 
         static void ConfigureProject()

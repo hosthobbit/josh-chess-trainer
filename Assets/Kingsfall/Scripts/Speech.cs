@@ -16,7 +16,7 @@ namespace Kingsfall
     /// Runtime text-to-speech for the grandmaster. Desktop: the Piper neural voice copied into
     /// the build's StreamingAssets/Piper (Tools/piper in the editor), falling back to the system
     /// espeak-ng; lines are synthesised on a worker thread ahead of time. Browser: the browser's
-    /// own speechSynthesis voice. With no voice at all the subtitles still show.
+    /// own speechSynthesis voice. iPhone and Android: the system voice. With no voice at all the subtitles still show.
     /// </summary>
     public class Speech : MonoBehaviour
     {
@@ -49,7 +49,7 @@ namespace Kingsfall
 #if UNITY_EDITOR
             if (!File.Exists(Path.Combine(piperDir, "piper"))) piperDir = Path.GetFullPath(Path.Combine(Application.dataPath, "../Tools/piper"));
 #endif
-#if (UNITY_WEBGL || UNITY_IOS) && !UNITY_EDITOR
+#if (UNITY_WEBGL || UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
             Engine = WebSpeechAvailable() == 1 ? "browser" : "none";
             return;
 #endif
@@ -61,7 +61,7 @@ namespace Kingsfall
         {
             src.volume = Volume;
             float target = 0f;
-#if (UNITY_WEBGL || UNITY_IOS) && !UNITY_EDITOR
+#if (UNITY_WEBGL || UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
             if (webSpeaking) target = WebSpeechLevel();
 #endif
             if (src.isPlaying)
@@ -77,7 +77,7 @@ namespace Kingsfall
         /// <summary>Queue lines for synthesis so they are ready when needed.</summary>
         public void Prepare(IEnumerable<string> lines)
         {
-#if (UNITY_WEBGL || UNITY_IOS) && !UNITY_EDITOR
+#if (UNITY_WEBGL || UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
             if (Engine == "browser") foreach (var l in lines) if (!string.IsNullOrWhiteSpace(l)) WebSpeechPrepare(l);
             return;
 #endif
@@ -101,13 +101,23 @@ namespace Kingsfall
         {
             serial++;
             if (src) src.Stop();
-#if (UNITY_WEBGL || UNITY_IOS) && !UNITY_EDITOR
+#if (UNITY_WEBGL || UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
             if (webSpeaking || Engine == "browser") WebSpeechStop();
             webSpeaking = false;
 #endif
         }
 
-#if (UNITY_WEBGL || UNITY_IOS) && !UNITY_EDITOR
+#if (UNITY_WEBGL || UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
+#if UNITY_ANDROID
+        // Android: the phone's own text-to-speech (AndroidSpeech.cs), same calls as the iOS plugin
+        static int WebSpeechAvailable() => AndroidSpeech.Available();
+        static void WebSpeechPrepare(string text) => AndroidSpeech.Prepare(text);
+        static int WebSpeak(string text, float volume) => AndroidSpeech.Speak(text, volume);
+        static int WebSpeechState() => AndroidSpeech.State();
+        static float WebSpeechLevel() => AndroidSpeech.Level();
+        static int WebSpeechHeard() => AndroidSpeech.Heard();
+        static void WebSpeechStop() => AndroidSpeech.Stop();
+#else
         [DllImport("__Internal")] static extern int WebSpeechAvailable();
         [DllImport("__Internal")] static extern void WebSpeechPrepare(string text);
         [DllImport("__Internal")] static extern int WebSpeak(string text, float volume);
@@ -115,6 +125,7 @@ namespace Kingsfall
         [DllImport("__Internal")] static extern float WebSpeechLevel();
         [DllImport("__Internal")] static extern int WebSpeechHeard();
         [DllImport("__Internal")] static extern void WebSpeechStop();
+#endif
         bool webSpeaking;
 
         IEnumerator SayInBrowser(string text, int id)
@@ -143,7 +154,7 @@ namespace Kingsfall
             int id = serial;
             LastSayHadAudio = false;
             if (string.IsNullOrWhiteSpace(text)) yield break;
-#if (UNITY_WEBGL || UNITY_IOS) && !UNITY_EDITOR
+#if (UNITY_WEBGL || UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
             yield return SayInBrowser(text, id);
             yield break;
 #endif
